@@ -1,50 +1,130 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT
+==================
+Version change: 0.0.0 → 1.0.0
+Bump rationale: Initial constitution ratification (MAJOR - new project)
+
+Modified principles: N/A (new document)
+Added sections:
+  - Core Principles (7 principles)
+  - Non-Goals
+  - Governance
+Removed sections: N/A
+
+Templates requiring updates:
+  - .specify/templates/plan-template.md: ✅ No changes needed (Constitution Check section
+    is generic and will reference this constitution dynamically)
+  - .specify/templates/spec-template.md: ✅ No changes needed (template is generic)
+  - .specify/templates/tasks-template.md: ✅ No changes needed (template is generic)
+
+Follow-up TODOs: None
+-->
+
+# Python Keyword Extractor (Google Ads API) Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Credentials-From-Files-Only
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+All Google Ads API credentials MUST be loaded from local JSON files:
+- `secret.json`: Contains `client_id`, `client_secret`, `developer_token`
+- `refresh.json`: Contains `refresh_token`
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+GoogleAdsClient MUST be constructed via `load_from_dict()`. The use of `google-ads.yaml`
+is explicitly prohibited. This ensures credential sources are explicit and auditable.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Domain-Bound Crawling
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+The crawler MUST enforce strict domain boundaries:
+- URLs outside the seed domain MUST be rejected
+- Query parameters MUST be stripped before deduplication
+- Fragment identifiers MUST be stripped
+- URL normalization MUST lowercase the scheme and hostname
+- Trailing slashes MUST be normalized consistently (prefer without)
+- Duplicate URLs (post-normalization) MUST be discarded
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+### III. Resilient API Integration
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+All Google Ads API calls MUST implement resilience patterns:
+- HTTP 429 (rate limit) responses trigger exponential backoff with jitter
+- HTTP 5xx errors trigger retry with backoff (max 3 attempts)
+- HTTP 404 responses for crawled URLs are logged and skipped (no retry)
+- API quota exhaustion MUST halt processing gracefully with partial results saved
+- All API errors MUST be logged with request context for debugging
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### IV. Structured Output
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Output MUST be a Pandas DataFrame exported to `keyword_opportunities.csv` with exactly
+these columns in order:
+- Source URL
+- Keyword Idea
+- Avg Monthly Searches
+- Competition
+- Low Top of Page Bid
+- High Top of Page Bid
+
+Empty or null values MUST be represented consistently (empty string for text, 0 for
+numeric, or pandas NA). The CSV MUST be UTF-8 encoded with header row.
+
+### V. Bounded Crawl Scope
+
+Crawling MUST be bounded to prevent runaway resource consumption:
+- Default maximum URLs to crawl: 100 (configurable via CLI argument)
+- Crawl depth MUST be limited (default: 3 levels from seed URL)
+- Requests MUST include a minimum delay between fetches (default: 1 second)
+- Concurrent requests are NOT permitted (sequential crawling only)
+- Robots.txt SHOULD be respected when present
+
+### VI. Secrets Isolation
+
+Credential files MUST NOT be:
+- Committed to version control (enforce via .gitignore)
+- Logged at any verbosity level
+- Included in error messages or stack traces
+- Passed via command-line arguments (file paths only)
+
+Credential loading failures MUST produce actionable error messages without revealing
+partial credential values.
+
+### VII. Testability
+
+Code MUST be structured for testability:
+- External dependencies (HTTP client, Google Ads API client) MUST be injectable
+- URL normalization and deduplication logic MUST be pure functions
+- Integration tests MAY use mocked API responses
+- Unit tests MUST NOT require network access or valid credentials
+
+## Non-Goals
+
+The following are explicitly out of scope for this project:
+
+- **Multi-domain crawling**: The tool processes one domain per invocation
+- **Concurrent API requests**: Sequential processing only to respect rate limits
+- **Persistent storage**: No database; results written to CSV only
+- **Web UI or REST API**: CLI-only interface
+- **Historical tracking**: Each run produces independent output; no delta tracking
+- **Authentication flows**: Refresh token must be pre-obtained externally
+- **Keyword filtering or ranking**: Raw API results only; post-processing is external
+- **Proxy or rotation support**: Direct connections only
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes all other development guidance for this project. Amendments
+require:
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+1. Documentation of the proposed change and rationale
+2. Impact assessment on existing code and tests
+3. Version increment per semantic versioning rules:
+   - MAJOR: Principle removal or backward-incompatible redefinition
+   - MINOR: New principle or material expansion of existing guidance
+   - PATCH: Clarifications, wording fixes, non-semantic refinements
+4. Update to dependent templates if principle-driven sections change
+
+All code reviews MUST verify compliance with these principles. Violations require
+explicit justification documented in the PR description.
+
+**Default API Parameters** (unless overridden by user):
+- `location_id`: 2840 (United States)
+- `language_id`: 1000 (English)
+
+**Version**: 1.0.0 | **Ratified**: 2026-02-03 | **Last Amended**: 2026-02-03

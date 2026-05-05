@@ -1,0 +1,31 @@
+{
+    "results": [
+        {
+            "text": "example keyword",
+            "keyword_idea_metrics": {
+                "avg_monthly_searches": 1000,
+                "competition": "MEDIUM",
+                "low_top_of_page_bid_micros": 500000,
+                "high_top_of_page_bid_micros": 1250000
+            }
+        },
+        {
+            "text": "another keyword",
+            "keyword_idea_metrics": {
+                "avg_monthly_searches": 500,
+                "competition": "LOW",
+                "low_top_of_page_bid_micros": 250000,
+                "high_top_of_page_bid_micros": 750000
+            }
+        },
+        {
+            "text": "high value keyword",
+            "keyword_idea_metrics": {
+                "avg_monthly_searches": 5000,
+                "competition": "HIGH",
+                "low_top_of_page_bid_micros": 2000000,
+                "high_top_of_page_bid_micros": 5000000
+            }
+        }
+    ]
+}
