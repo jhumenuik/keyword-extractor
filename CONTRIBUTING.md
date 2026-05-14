@@ -23,8 +23,8 @@ Thank you for your interest in contributing to this project! This document provi
 1. **Clone the repository**
 
 ```bash
-git clone https://github.com/your-org/keyword-extractor.git
-cd keyword_extractor
+git clone https://github.com/jhumenuik/keyword-extractor.git
+cd keyword-extractor
 ```
 
 2. **Create a virtual environment**

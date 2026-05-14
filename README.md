@@ -20,9 +20,9 @@ A CLI tool that crawls a target domain, extracts unique URLs, queries Google Ads
 ## Installation
 
 ```bash
-# Clone the repository (internal Aztek repo)
-git clone <internal-repo-url>
-cd keyword_extractor
+# Clone the repository
+git clone https://github.com/jhumenuik/keyword-extractor.git
+cd keyword-extractor
 
 # Create virtual environment
 python -m venv venv

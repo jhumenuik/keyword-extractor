@@ -8,9 +8,9 @@ Launch with:  python run_gui.py   or   python -m ui.app
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
-import os
 import queue
 import threading
 from argparse import Namespace
@@ -30,16 +30,15 @@ ctk.set_default_color_theme("blue")
 # Log handler bridging Python logging → Tk textbox (thread-safe via queue)
 # ---------------------------------------------------------------------------
 
+
 class QueueLogHandler(logging.Handler):
     def __init__(self, q: queue.Queue[str]) -> None:
         super().__init__()
         self._queue = q
 
     def emit(self, record: logging.LogRecord) -> None:
-        try:
+        with contextlib.suppress(queue.Full):
             self._queue.put_nowait(self.format(record))
-        except queue.Full:
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +47,7 @@ class QueueLogHandler(logging.Handler):
 # missing/invalid. Uses the existing OAuthClient so refresh.json is written
 # in the flat format expected by load_credentials on subsequent runs.
 # ---------------------------------------------------------------------------
+
 
 def _run_oauth_flow(
     login_customer_id: str | None,
@@ -74,10 +74,8 @@ def _run_oauth_flow(
             if not data.get("refresh_token"):
                 refresh_path.unlink()
         except (json.JSONDecodeError, OSError):
-            try:
+            with contextlib.suppress(OSError):
                 refresh_path.unlink()
-            except OSError:
-                pass
 
     oauth = OAuthClient(secret_path, refresh_path)
     creds = oauth.get_credentials()
@@ -117,6 +115,7 @@ def _run_oauth_flow(
 # Main window
 # ---------------------------------------------------------------------------
 
+
 class KeywordExtractorApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
@@ -135,7 +134,8 @@ class KeywordExtractorApp(ctk.CTk):
     def _build(self) -> None:
         # Header
         ctk.CTkLabel(
-            self, text="Keyword Extractor",
+            self,
+            text="Keyword Extractor",
             font=ctk.CTkFont(size=26, weight="bold"),
         ).pack(anchor="w", padx=30, pady=(24, 2))
 
@@ -152,15 +152,21 @@ class KeywordExtractorApp(ctk.CTk):
 
         self._fields: dict[str, ctk.CTkEntry] = {}
 
-        for label, key, placeholder, width in [
+        for label, key, placeholder, _width in [
             ("Domain", "domain", "https://example.com", 0),
             ("Customer ID", "customer_id", "1234567890", 0),
-            ("Login Customer ID (optional)", "login_customer_id", "MCC ID — leave blank if none", 0),
+            (
+                "Login Customer ID (optional)",
+                "login_customer_id",
+                "MCC ID — leave blank if none",
+                0,
+            ),
         ]:
             row = ctk.CTkFrame(top, fg_color="transparent")
             row.pack(fill="x", padx=20, pady=(14, 0))
-            ctk.CTkLabel(row, text=label, width=220, anchor="w",
-                         font=ctk.CTkFont(size=12)).pack(side="left")
+            ctk.CTkLabel(row, text=label, width=220, anchor="w", font=ctk.CTkFont(size=12)).pack(
+                side="left"
+            )
             entry = ctk.CTkEntry(row, placeholder_text=placeholder, height=34)
             entry.pack(side="left", fill="x", expand=True)
             self._fields[key] = entry
@@ -171,9 +177,11 @@ class KeywordExtractorApp(ctk.CTk):
         settings = ctk.CTkFrame(self, corner_radius=12)
         settings.pack(fill="x", padx=30, pady=(14, 0))
 
-        ctk.CTkLabel(settings, text="Settings",
-                     font=ctk.CTkFont(size=13, weight="bold"),
-                     ).pack(anchor="w", padx=20, pady=(12, 8))
+        ctk.CTkLabel(
+            settings,
+            text="Settings",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(12, 8))
 
         row = ctk.CTkFrame(settings, fg_color="transparent")
         row.pack(fill="x", padx=20, pady=(0, 14))
@@ -189,8 +197,9 @@ class KeywordExtractorApp(ctk.CTk):
         ]:
             col = ctk.CTkFrame(row, fg_color="transparent")
             col.pack(side="left", padx=(0, 16))
-            ctk.CTkLabel(col, text=label, font=ctk.CTkFont(size=11),
-                         text_color="gray60").pack(anchor="w")
+            ctk.CTkLabel(col, text=label, font=ctk.CTkFont(size=11), text_color="gray60").pack(
+                anchor="w"
+            )
             entry = ctk.CTkEntry(col, width=w, height=30)
             entry.insert(0, default)
             entry.pack()
@@ -202,14 +211,19 @@ class KeywordExtractorApp(ctk.CTk):
 
         self._adult_var = ctk.BooleanVar(value=False)
         ctk.CTkCheckBox(
-            opt_row, text="Include adult keywords",
-            variable=self._adult_var, font=ctk.CTkFont(size=12),
+            opt_row,
+            text="Include adult keywords",
+            variable=self._adult_var,
+            font=ctk.CTkFont(size=12),
         ).pack(side="left", padx=(0, 24))
 
-        ctk.CTkLabel(opt_row, text="Log level", font=ctk.CTkFont(size=11),
-                     text_color="gray60").pack(side="left", padx=(0, 6))
+        ctk.CTkLabel(
+            opt_row, text="Log level", font=ctk.CTkFont(size=11), text_color="gray60"
+        ).pack(side="left", padx=(0, 6))
         self._log_level = ctk.CTkOptionMenu(
-            opt_row, values=["DEBUG", "INFO", "WARNING", "ERROR"], width=110,
+            opt_row,
+            values=["DEBUG", "INFO", "WARNING", "ERROR"],
+            width=110,
         )
         self._log_level.set("INFO")
         self._log_level.pack(side="left")
@@ -220,34 +234,42 @@ class KeywordExtractorApp(ctk.CTk):
 
         inner = ctk.CTkFrame(out_row, fg_color="transparent")
         inner.pack(fill="x", padx=20, pady=14)
-        ctk.CTkLabel(inner, text="Output CSV", width=100, anchor="w",
-                     font=ctk.CTkFont(size=12)).pack(side="left")
+        ctk.CTkLabel(
+            inner, text="Output CSV", width=100, anchor="w", font=ctk.CTkFont(size=12)
+        ).pack(side="left")
         self._output_entry = ctk.CTkEntry(inner, height=32)
         self._output_entry.insert(0, "keyword_opportunities.csv")
         self._output_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        ctk.CTkButton(inner, text="Browse…", width=90, height=32,
-                      command=self._choose_output).pack(side="right")
+        ctk.CTkButton(inner, text="Browse…", width=90, height=32, command=self._choose_output).pack(
+            side="right"
+        )
 
         # Action row
         action = ctk.CTkFrame(self, fg_color="transparent")
         action.pack(fill="x", padx=30, pady=(16, 0))
 
         self._run_btn = ctk.CTkButton(
-            action, text="Run Extraction", width=170, height=40,
-            font=ctk.CTkFont(size=13, weight="bold"), command=self._start,
+            action,
+            text="Run Extraction",
+            width=170,
+            height=40,
+            font=ctk.CTkFont(size=13, weight="bold"),
+            command=self._start,
         )
         self._run_btn.pack(side="left")
 
-        self._status = ctk.CTkLabel(action, text="", font=ctk.CTkFont(size=12),
-                                    text_color="gray60")
+        self._status = ctk.CTkLabel(action, text="", font=ctk.CTkFont(size=12), text_color="gray60")
         self._status.pack(side="left", padx=14)
 
         self._progress = ctk.CTkProgressBar(self, mode="indeterminate", height=3)
 
         # Log box
         self._log = ctk.CTkTextbox(
-            self, font=ctk.CTkFont(family="Consolas", size=12),
-            corner_radius=12, height=260, state="disabled",
+            self,
+            font=ctk.CTkFont(family="Consolas", size=12),
+            corner_radius=12,
+            height=260,
+            state="disabled",
         )
         self._log.pack(fill="both", expand=True, padx=30, pady=(12, 24))
 
@@ -329,10 +351,12 @@ class KeywordExtractorApp(ctk.CTk):
     def _run(self, args: Namespace) -> None:
         # Attach queue handler to root logger for the duration of the run.
         handler = QueueLogHandler(self._log_queue)
-        handler.setFormatter(logging.Formatter(
-            "%(asctime)s %(levelname)s [%(name)s] %(message)s",
-            datefmt="%H:%M:%S",
-        ))
+        handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s %(levelname)s [%(name)s] %(message)s",
+                datefmt="%H:%M:%S",
+            )
+        )
         root_logger = logging.getLogger()
         prev_level = root_logger.level
         root_logger.setLevel(getattr(logging, args.log_level.upper(), logging.INFO))
@@ -343,7 +367,6 @@ class KeywordExtractorApp(ctk.CTk):
             from src.config import build_config_from_args
             from src.credentials import (
                 CredentialError,
-                CredentialSet,
                 build_client_config,
                 load_credentials,
                 validate_customer_id,
@@ -398,6 +421,7 @@ class KeywordExtractorApp(ctk.CTk):
 def main() -> None:
     # Ensure project root is on sys.path when run as a module.
     import sys
+
     root = Path(__file__).resolve().parent.parent
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
